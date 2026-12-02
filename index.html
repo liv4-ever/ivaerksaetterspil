@@ -1,3 +1,524 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Handelsgaden - Iværksætterspillet</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Inter:wght@400;500;600;700;800&display=swap');
+  :root {
+    --kaj-dark: #10202b;
+    --kaj-slate: #1d3547;
+    --kaj-plank: #d8c7ab;
+    --kaj-plank-dark: #b89f78;
+    --kaj-brass: #c88a2b;
+    --kaj-rust: #b5472a;
+    --kaj-paper: #f7f4ed;
+  }
+  body {
+    font-family: 'Inter', sans-serif;
+    background-color: #e9e4da;
+    background-image: radial-gradient(circle at 15% 10%, rgba(200, 138, 43, 0.08), transparent 45%),
+                      radial-gradient(circle at 85% 0%, rgba(16, 32, 43, 0.07), transparent 40%);
+  }
+  h1, h2, h3, .display-font { font-family: 'Fraunces', serif; }
+
+  .scene { width: 84px; height: 84px; perspective: 420px; }
+  .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 1.2s cubic-bezier(0.18, 0.88, 0.32, 1.22); }
+  .face { position: absolute; width: 84px; height: 84px; background: #fffdf9; border: 2px solid #10202b; border-radius: 10px; display: grid; grid-template-columns: repeat(3,1fr); grid-template-rows: repeat(3,1fr); padding: 11px; box-shadow: inset 0 0 8px rgba(16,32,43,0.12); }
+  .pip { width: 13px; height: 13px; background: #10202b; border-radius: 50%; place-self: center; }
+  .f1 .pip { background: #b5472a; width: 17px; height: 17px; }
+  .f1 { transform: rotateY(0deg) translateZ(42px); }
+  .f2 { transform: rotateY(90deg) translateZ(42px); }
+  .f3 { transform: rotateY(180deg) translateZ(42px); }
+  .f4 { transform: rotateY(-90deg) translateZ(42px); }
+  .f5 { transform: rotateX(90deg) translateZ(42px); }
+  .f6 { transform: rotateX(-90deg) translateZ(42px); }
+
+  .awning-stripes {
+    background-image: repeating-linear-gradient(90deg, rgba(255,253,249,0.28) 0 10px, transparent 10px 20px);
+  }
+  .quay-deck {
+    background-color: var(--kaj-plank);
+    background-image: repeating-linear-gradient(90deg, transparent 0 58px, rgba(16,32,43,0.15) 58px 60px),
+                      repeating-linear-gradient(0deg, rgba(255,255,255,0.24) 0 14px, rgba(16,32,43,0.06) 14px 28px);
+  }
+  .harbor-panel {
+    background: var(--kaj-paper);
+    border: 1.5px solid #c7beae;
+    box-shadow: 0 6px 0 #cfc6b6, 0 14px 28px -10px rgba(16, 32, 43, 0.14);
+    border-radius: 1rem;
+  }
+  .led-box {
+    background: #10202b;
+    color: #f7f4ed;
+    border: 1.5px solid #2b475c;
+  }
+
+  /* GADEBOD-GRAFIK */
+  .stall-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .stall-signboard {
+    position: relative;
+    z-index: 3;
+    background: #fffdf9;
+    border: 2px solid #10202b;
+    box-shadow: 0 3px 0 #10202b;
+    padding: 4px 8px;
+    width: 92%;
+    text-align: center;
+    transform: rotate(-1.2deg);
+  }
+  .stall-wrap:nth-child(even) .stall-signboard {
+    transform: rotate(1.2deg);
+  }
+  .stall-roof {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 22px;
+    margin-top: -2px;
+    border: 2px solid #10202b;
+    clip-path: polygon(5% 0%, 95% 0%, 100% 100%, 0% 100%);
+  }
+  .stall-valance {
+    position: relative;
+    z-index: 2;
+    width: 96%;
+    height: 7px;
+    margin-top: -2px;
+    background: repeating-linear-gradient(90deg, #fffdf9 0 8px, #10202b 8px 10px);
+    border-left: 2px solid #10202b;
+    border-right: 2px solid #10202b;
+    border-bottom: 2px solid #10202b;
+  }
+  .stall-body {
+    position: relative;
+    width: 88%;
+    background: #efe8da;
+    border-left: 3px solid #5a4328;
+    border-right: 3px solid #5a4328;
+    padding: 8px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 78px;
+  }
+  .stall-counter {
+    background: #7c5832;
+    border-top: 2px solid #10202b;
+    border-bottom: 2px solid #10202b;
+    padding: 4px 5px;
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .stall-plinth {
+    width: 92%;
+    background: #10202b;
+    color: #f7f4ed;
+    border: 2px solid #10202b;
+    border-top: none;
+    padding: 4px 6px;
+    text-align: center;
+  }
+
+  @keyframes bobSlow {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+  }
+  .bob-slow { animation: bobSlow 4.5s ease-in-out infinite; }
+  @keyframes activeBoothLift {
+    0%, 100% { transform: translateY(-4px); }
+    50% { transform: translateY(-8px); }
+  }
+  .active-booth { animation: activeBoothLift 2.2s ease-in-out infinite; }
+</style>
+</head>
+<body class="text-[#10202b] min-h-screen flex flex-col">
+
+<header class="bg-[#10202b] text-[#f7f4ed] border-b-4 border-[#c88a2b] px-5 py-3 flex justify-between items-center sticky top-0 z-30 shadow-md">
+  <div class="flex items-center gap-3 cursor-pointer" onclick="showWelcomeScreen()">
+    <span class="bg-[#c88a2b] text-[#10202b] font-extrabold px-2.5 py-1 rounded text-xs tracking-wider uppercase">KAJ 01–06</span>
+    <span class="display-font font-extrabold text-lg md:text-xl tracking-tight">Handelsgaden</span>
+  </div>
+  <div class="flex items-center gap-2">
+    <button type="button" onclick="openRulesModal()" class="bg-[#1d3547] hover:bg-[#27475f] border border-[#3b5d76] text-[#f7f4ed] px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition">Regler</button>
+    <button type="button" onclick="toggleSound()" id="sndBtn" class="bg-[#1d3547] hover:bg-[#27475f] border border-[#3b5d76] text-[#f7f4ed] px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition">🔊 Lyd</button>
+    <span id="rndBadge" class="hidden bg-[#c88a2b] text-[#10202b] px-3 py-1.5 rounded-lg text-xs font-extrabold">Uge <b id="rndNow">1</b>/<b id="rndMax">10</b></span>
+  </div>
+</header>
+
+<main class="max-w-6xl w-full mx-auto p-4 md:p-6 flex-grow flex flex-col justify-center">
+
+  <!-- SCREEN 0: WELCOME -->
+  <section id="scrWelcome" class="harbor-panel overflow-hidden my-auto">
+    <div class="grid grid-cols-1 lg:grid-cols-12">
+      <div class="lg:col-span-7 bg-[#10202b] text-[#f7f4ed] p-8 md:p-12 flex flex-col justify-between relative overflow-hidden">
+        <div class="relative z-10 space-y-4">
+          <div class="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-[#e5ad4d] border-b border-[#c88a2b]/50 pb-1.5">
+            <span>⚓</span><span>Havne- &amp; Markedsregnskab</span>
+          </div>
+          <h2 class="text-4xl md:text-5xl font-extrabold leading-tight">
+            Handelsgaden
+          </h2>
+          <p class="text-slate-300 text-sm md:text-base max-w-lg leading-relaxed">
+            Byg en markedsbod fra bunden med 1.000 kr. og 1 stjerne. Vælg leverandører, læs næste uges prognose, stå fast i skæve dilemmaer og hold øje med konkurrenternes kneb langs kajen.
+          </p>
+        </div>
+        <div class="relative z-10 mt-8 pt-5 border-t border-slate-700/80 flex items-center justify-between text-xs text-slate-300">
+          <span class="bob-slow">⚓ 3 butiksniveauer</span>
+          <span class="bob-slow" style="animation-delay:1s;">📦 Råvarer &amp; lager</span>
+          <span class="bob-slow" style="animation-delay:2s;">🎲 Ugens terning</span>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 p-8 md:p-10 flex flex-col justify-center space-y-4 bg-[#f7f4ed]">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Vælg spilletype</div>
+        <button type="button" onclick="openModeSelect('solo')" class="w-full py-4 px-5 rounded-xl bg-[#1d3547] hover:bg-[#152735] text-[#f7f4ed] font-extrabold text-left flex items-center justify-between transition cursor-pointer border-b-4 border-[#0b151c]">
+          <div>
+            <div class="text-base">🤖 Solo mod tilfældig AI</div>
+            <div class="text-xs font-normal text-slate-300 mt-0.5">Spil alene mod 1 til 6 skiftende modstandere</div>
+          </div>
+          <span class="text-lg">→</span>
+        </button>
+
+        <button type="button" onclick="openModeSelect('multi')" class="w-full py-4 px-5 rounded-xl bg-[#b5472a] hover:bg-[#9b3b21] text-white font-extrabold text-left flex items-center justify-between transition cursor-pointer border-b-4 border-[#7a2c17]">
+          <div>
+            <div class="text-base">👥 Flere hold på 1 PC</div>
+            <div class="text-xs font-normal text-amber-100 mt-0.5">Holdene skiftes ved skærmen i klassen</div>
+          </div>
+          <span class="text-lg">→</span>
+        </button>
+
+        <button type="button" onclick="openRulesModal()" class="w-full py-3 px-4 rounded-xl bg-[#ebe5d8] hover:bg-[#e1d9c7] text-[#10202b] font-bold text-xs cursor-pointer transition border border-[#c7beae]">
+          Læs grundreglerne før start
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RULES MODAL -->
+  <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-[#10202b]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="harbor-panel max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 space-y-4 my-8">
+      <div class="flex justify-between items-start gap-4 border-b border-[#c7beae] pb-3">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#b5472a]">Regelbog</div>
+          <h2 class="text-2xl font-extrabold text-[#10202b]">Sådan drives en bod på Handelsgaden</h2>
+        </div>
+        <button type="button" onclick="closeRulesModal()" class="bg-[#10202b] text-white font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer">Luk</button>
+      </div>
+      <div class="text-xs text-slate-700 space-y-2.5 leading-relaxed">
+        <p>Hvert hold starter med <b>1.000 kr.</b> og <b>1 stjerne (⭐)</b>. Over 8, 10 eller 12 uger betales fast husleje og eventuelt udstyrsdrift hver uge.</p>
+        <p><b>Købere:</b> Prisjægere køber billigst først; kvalitetskøbere kræver mindst 3 stjerner og tåler højere priser.</p>
+        <p><b>Prognose &amp; dilemmaer:</b> Prognosen kigger frem mod næste uge, mens hvert dilemma vejer to modstridende hensyn op mod hinanden.</p>
+      </div>
+      <div class="pt-3 border-t border-[#c7beae] flex justify-end">
+        <button type="button" onclick="closeRulesModal()" class="px-5 py-2 rounded-lg bg-[#1d3547] text-xs font-extrabold text-white cursor-pointer">Tilbage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETUP SCREEN -->
+  <section id="scrSetup" class="hidden harbor-panel p-6 md:p-8 space-y-6">
+    <div class="flex justify-between items-center flex-wrap gap-2 border-b border-[#c7beae] pb-4">
+      <div>
+        <h2 id="setupTitle" class="text-2xl font-extrabold text-[#10202b]">Spilopsætning</h2>
+        <p id="setupDesc" class="text-xs text-slate-600 mt-0.5">Sæt rammerne for runden.</p>
+      </div>
+      <button type="button" onclick="showWelcomeScreen()" class="text-xs font-bold text-[#10202b] bg-[#e2dbd0] hover:bg-[#d6cdc0] px-3.5 py-2 rounded-lg cursor-pointer transition">← Forside</button>
+    </div>
+
+    <div id="setupSoloDiv" class="hidden bg-[#efeae0] border border-[#c7beae] rounded-xl p-5 space-y-4">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d3547]">Din bod</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">Hold- eller firmanavn</label>
+          <input id="soloName" value="Kaj &amp; Co." class="w-full bg-[#fffdf9] border border-[#b5ab99] rounded-lg px-3 py-2 text-xs font-bold mt-1">
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Vare på disken</label>
+          <input id="soloProd" value="Røgede Makrel" class="w-full bg-[#fffdf9] border border-[#b5ab99] rounded-lg px-3 py-2 text-xs font-bold mt-1">
+        </div>
+      </div>
+      <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d3547] pt-1">Antal tilfældige AI-boder (1–6)</div>
+      <div class="flex items-center gap-2 flex-wrap" id="aiCountBtns">
+        <button type="button" onclick="setAiCount(1)" class="ai-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">1 AI</button>
+        <button type="button" onclick="setAiCount(2)" class="ai-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">2 AI</button>
+        <button type="button" onclick="setAiCount(3)" class="ai-btn px-3.5 py-2 bg-[#1d3547] text-white rounded-lg text-xs font-bold cursor-pointer" id="aic3">3 AI</button>
+        <button type="button" onclick="setAiCount(4)" class="ai-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">4 AI</button>
+        <button type="button" onclick="setAiCount(5)" class="ai-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">5 AI</button>
+        <button type="button" onclick="setAiCount(6)" class="ai-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">6 AI</button>
+      </div>
+    </div>
+
+    <div id="setupMultiDiv" class="hidden bg-[#efeae0] border border-[#c7beae] rounded-xl p-5 space-y-3">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d3547]">Antal hold på 1 PC (2–6)</div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="buildTeamInputs(2)" class="tc-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">2 hold</button>
+        <button type="button" onclick="buildTeamInputs(3)" class="tc-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">3 hold</button>
+        <button type="button" onclick="buildTeamInputs(4)" class="tc-btn px-3.5 py-2 bg-[#1d3547] text-white rounded-lg text-xs font-bold cursor-pointer" id="tcn4">4 hold</button>
+        <button type="button" onclick="buildTeamInputs(5)" class="tc-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">5 hold</button>
+        <button type="button" onclick="buildTeamInputs(6)" class="tc-btn px-3.5 py-2 bg-[#fffdf9] border border-[#b5ab99] rounded-lg text-xs font-bold cursor-pointer">6 hold</button>
+      </div>
+      <div id="teamInputsList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2"></div>
+    </div>
+
+    <div class="bg-[#efeae0] p-4 rounded-xl border border-[#c7beae] flex justify-between items-center flex-wrap gap-2">
+      <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Antal uger</span>
+      <div class="flex gap-2">
+        <button type="button" onclick="setWeeks(8)" id="w8" class="px-3.5 py-1.5 rounded-lg bg-[#fffdf9] border border-[#b5ab99] text-xs font-bold cursor-pointer">8 uger</button>
+        <button type="button" onclick="setWeeks(10)" id="w10" class="px-3.5 py-1.5 rounded-lg bg-[#1d3547] text-white text-xs font-bold cursor-pointer">10 uger</button>
+        <button type="button" onclick="setWeeks(12)" id="w12" class="px-3.5 py-1.5 rounded-lg bg-[#fffdf9] border border-[#b5ab99] text-xs font-bold cursor-pointer">12 uger</button>
+      </div>
+    </div>
+
+    <button type="button" onclick="startGame()" class="w-full py-3.5 bg-[#b5472a] hover:bg-[#9b3b21] text-white font-extrabold rounded-xl cursor-pointer text-sm border-b-4 border-[#7a2c17] transition">Åbn Handelsgaden →</button>
+  </section>
+
+  <!-- ACTIVE GAME SCREEN -->
+  <section id="scrGame" class="hidden space-y-6">
+
+    <!-- HARBOR STREET SCENE -->
+    <div id="streetBox" class="rounded-2xl overflow-hidden border-2 border-[#10202b] shadow-md bg-gradient-to-b from-[#78a6bd] via-[#bfd6de] to-[#e4d5b7] transition-all duration-700">
+      <div class="px-5 py-4 flex flex-wrap justify-between items-center gap-3 bg-[#10202b]/85 text-[#f7f4ed]">
+        <div class="flex items-center gap-3">
+          <span id="evIcon" class="text-3xl">🌤️</span>
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-widest text-[#e5ad4d]">Uge <span id="stWeek">1</span> • <span id="stStatus">Havnekajen</span></div>
+            <h2 id="evTitle" class="text-lg font-extrabold">Normal handelsuge</h2>
+            <p id="evDesc" class="text-xs text-slate-300">Stabil handel på gaden.</p>
+          </div>
+        </div>
+        <div class="flex gap-2 text-xs font-bold">
+          <span class="bg-[#1d3547] px-3 py-1.5 rounded-lg border border-[#3b5d76]">Råvare: <b id="stCost" class="text-[#e5ad4d]">20 kr.</b></span>
+          <span class="bg-[#1d3547] px-3 py-1.5 rounded-lg border border-[#3b5d76]">Husleje: <b id="stRent" class="text-[#e5ad4d]">200 kr.</b></span>
+        </div>
+      </div>
+
+      <!-- BOOTHS ON PLANK QUAY -->
+      <div class="quay-deck px-5 pt-7 pb-3 border-t-2 border-[#10202b]">
+        <div id="boothsRow" class="grid grid-cols-2 md:grid-cols-4 gap-4 items-end"></div>
+      </div>
+
+      <div class="bg-[#10202b] text-slate-200 px-5 py-2.5 text-xs flex justify-between flex-wrap gap-2 border-t border-[#2b475c]">
+        <span>Prisjægere køber billigst først • Kvalitetskøbere kræver mindst ⭐⭐⭐</span>
+        <span id="activeTeamIndicator" class="font-extrabold text-[#e5ad4d]"></span>
+      </div>
+    </div>
+
+    <!-- WORKBENCH (ASYMMETRIC DESK + LEDGER) -->
+    <div id="workbench" class="harbor-panel p-5 md:p-7 space-y-6">
+      <div class="flex flex-wrap justify-between items-center gap-3 pb-4 border-b-2 border-[#d5ccbc]">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="wbLevelBadge" class="text-[11px] font-extrabold uppercase tracking-wider bg-[#10202b] text-[#e5ad4d] px-2.5 py-0.5 rounded">Niveau 1: Gadebod</span>
+            <span id="wbSub" class="text-xs text-slate-600 font-medium"></span>
+          </div>
+          <h3 id="wbTeamName" class="text-2xl font-extrabold text-[#10202b] mt-1">Din bod</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="wbStars" class="text-xs bg-[#fffdf9] border border-[#b5ab99] px-3 py-1.5 rounded-lg font-extrabold text-[#10202b]">⭐</span>
+          <span id="wbSlots" class="text-xs bg-[#fffdf9] border border-[#b5ab99] px-3 py-1.5 rounded-lg font-extrabold text-[#10202b]">Udstyr: 0/3</span>
+        </div>
+      </div>
+
+      <!-- KLAUS KRAM NOTE -->
+      <div class="bg-[#ebe5d8] border-l-4 border-[#1d3547] p-3.5 rounded-r-lg flex items-start gap-3">
+        <span class="text-xl leading-none mt-0.5">🗣️</span>
+        <div class="text-xs">
+          <span class="font-extrabold uppercase tracking-wider text-[#1d3547]">Klaus KRAM:</span>
+          <span id="assistantAdviceText" class="text-slate-800 ml-1"></span>
+        </div>
+      </div>
+
+      <!-- DILEMMA BLOCK -->
+      <div class="bg-[#fffdf9] border-2 border-[#c88a2b] rounded-xl p-4 space-y-2.5">
+        <div class="flex justify-between items-center text-xs font-extrabold uppercase tracking-wider text-[#8f5d12]">
+          <span>Ugens dilemma</span>
+          <span id="dilStatus">Vælg A eller B</span>
+        </div>
+        <div id="dilTitle" class="font-extrabold text-base text-[#10202b]"></div>
+        <p id="dilText" class="text-xs text-slate-700 leading-relaxed"></p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+          <button type="button" onclick="pickDil('A')" id="btnDilA" class="p-3 rounded-lg border-2 border-[#d5ccbc] bg-[#f7f4ed] text-left text-xs font-bold cursor-pointer transition"></button>
+          <button type="button" onclick="pickDil('B')" id="btnDilB" class="p-3 rounded-lg border-2 border-[#d5ccbc] bg-[#f7f4ed] text-left text-xs font-bold cursor-pointer transition"></button>
+        </div>
+      </div>
+
+      <div id="resReveal" class="hidden led-box rounded-xl p-3.5 text-xs font-bold text-[#e5ad4d]"></div>
+
+      <!-- ASYMMETRIC TWO-PART WORKBENCH -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 7 COLS: RÅVARE & PRODUKTION -->
+        <div class="lg:col-span-7 space-y-5 bg-[#fffdf9] p-4 rounded-xl border border-[#d5ccbc]">
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Leverandør i denne uge</span>
+              <span id="supBadge" class="text-[11px] font-bold text-[#8f5d12]">Mangler valg</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <button type="button" onclick="setSupplier('disc')" id="sup_disc" class="p-3 rounded-lg border-2 border-[#d5ccbc] bg-[#f7f4ed] text-left cursor-pointer transition">
+                <div class="font-extrabold text-[#10202b]">📦 Discount</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">Billig, men risiko for kontrol/fejl.</div>
+              </button>
+              <button type="button" onclick="setSupplier('norm')" id="sup_norm" class="p-3 rounded-lg border-2 border-[#d5ccbc] bg-[#f7f4ed] text-left cursor-pointer transition">
+                <div class="font-extrabold text-[#10202b]">🚚 Grossist</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">Stabil standardlevering.</div>
+              </button>
+              <button type="button" onclick="setSupplier('lux')" id="sup_lux" class="p-3 rounded-lg border-2 border-[#d5ccbc] bg-[#f7f4ed] text-left cursor-pointer transition">
+                <div class="font-extrabold text-[#10202b]">💎 Luksus</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">Dyrere, men løfter omdømme.</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-[#e2dbd0] space-y-2.5">
+            <div class="flex justify-between items-baseline">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Ny produktion</span>
+              <b id="lblQty" class="text-lg font-extrabold text-[#1d3547]">15 stk.</b>
+            </div>
+            <input type="range" id="slQty" min="0" max="60" value="15" oninput="slide('qty')" class="w-full accent-[#1d3547] cursor-pointer">
+            <div class="flex justify-between text-xs bg-[#f7f4ed] px-3 py-2 rounded-lg border border-[#d5ccbc]">
+              <span>Klar på disken: <b id="lblReady">15 stk.</b></span>
+              <span>Råvareudgift: <b id="lblProdCost" class="text-[#b5472a]">300 kr.</b></span>
+            </div>
+            <div id="shelfIcons" class="flex flex-wrap gap-1 min-h-[18px]"></div>
+          </div>
+        </div>
+
+        <!-- 5 COLS: PRIS, PROGNOSE & UDSTYR -->
+        <div class="lg:col-span-5 space-y-5 bg-[#fffdf9] p-4 rounded-xl border border-[#d5ccbc]">
+          <div class="space-y-2.5">
+            <div class="flex justify-between items-baseline">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Pris pr. stk.</span>
+              <b id="lblPrice" class="text-lg font-extrabold text-[#b5472a]">48 kr.</b>
+            </div>
+            <input type="range" id="slPrice" min="15" max="120" value="48" oninput="slide('price')" class="w-full accent-[#b5472a] cursor-pointer">
+            <div class="flex justify-between text-xs bg-[#f7f4ed] px-3 py-2 rounded-lg border border-[#d5ccbc]">
+              <span>Avance: <b id="lblMargin">28 kr.</b></span>
+              <span>Break-even: <b id="lblBE">8 stk.</b></span>
+            </div>
+            <div class="flex justify-between items-center text-[11px] text-slate-600 pt-1">
+              <span>Faste udgifter: <b id="lblFixedTotal" class="text-[#10202b]">200 kr.</b></span>
+              <button type="button" id="btnRes" onclick="buyRes()" class="bg-[#10202b] hover:bg-[#1d3547] text-[#e5ad4d] font-extrabold px-3 py-1.5 rounded-lg cursor-pointer transition">🔭 Næste uges vejr (100 kr.)</button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-[#e2dbd0]">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Udstyr (maks. 3)</span>
+              <span class="text-[11px] text-slate-500">Klik for 50% retur</span>
+            </div>
+            <div id="upgradesGrid" class="grid grid-cols-1 gap-2 text-xs"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- KNEB & SLOGAN -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t-2 border-[#d5ccbc]">
+        <div class="bg-[#fffdf9] border border-[#c7beae] p-3.5 rounded-xl space-y-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#b5472a]">Beskidt kneb mod rival</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="selTarget" onchange="calc()" class="bg-[#f7f4ed] border border-[#b5ab99] rounded-lg px-2.5 py-2 text-xs font-bold">
+              <option value="">-- Vælg hold --</option>
+            </select>
+            <select id="selTrick" onchange="calc()" class="bg-[#f7f4ed] border border-[#b5ab99] rounded-lg px-2.5 py-2 text-xs font-bold">
+              <option value="">-- Intet kneb (0 kr.) --</option>
+              <option value="insp">🚨 Tip Kontrollen (120 kr.)</option>
+              <option value="sign">🏷️ Skift prisskilt (90 kr.)</option>
+              <option value="poach">🧲 Kapr kunder (110 kr.)</option>
+              <option value="smear">📰 Rygter på nettet (150 kr.)</option>
+              <option value="block">🚚 Bloker levering (130 kr.)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-[#fffdf9] border border-[#c7beae] p-3.5 rounded-xl space-y-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#1d3547]">Gade-råb / slogan</div>
+          <input id="inpSlogan" maxlength="40" placeholder="F.eks. 'Friskfanget til lavpris!'" class="w-full bg-[#f7f4ed] border border-[#b5ab99] rounded-lg px-3 py-2 text-xs font-bold">
+        </div>
+      </div>
+
+      <div class="pt-4 border-t-2 border-[#d5ccbc] flex flex-wrap justify-between items-center gap-4">
+        <div class="space-y-0.5">
+          <div class="text-xs font-bold text-slate-700">Samlet udlæg nu: <b id="lblOutlay" class="text-base text-[#10202b]">500 kr.</b></div>
+          <div id="gateStatusText" class="text-xs font-semibold text-[#8f5d12]">Mangler: dilemma, leverandør, produktion/pris</div>
+        </div>
+        <button type="button" id="btnLock" onclick="nextTeamTurn()" disabled class="px-7 py-3.5 bg-slate-400 text-white font-extrabold rounded-xl text-sm cursor-not-allowed border-b-4 border-slate-500 transition">
+          Ugens beslutninger er truffet – KØR!
+        </button>
+      </div>
+    </div>
+
+    <!-- RESULTS PANEL -->
+    <div id="resPanel" class="hidden harbor-panel p-6 md:p-8 space-y-6 border-2 border-[#10202b]">
+      <div class="led-box rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-5">
+          <div class="scene">
+            <div class="cube" id="diceCube">
+              <div class="face f1"><div></div><div></div><div></div><div></div><div class="pip"></div><div></div><div></div><div></div><div></div></div>
+              <div class="face f2"><div class="pip"></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="pip"></div></div>
+              <div class="face f3"><div class="pip"></div><div></div><div></div><div></div><div class="pip"></div><div></div><div></div><div></div><div class="pip"></div></div>
+              <div class="face f4"><div class="pip"></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="pip"></div></div>
+              <div class="face f5"><div class="pip"></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="pip"></div></div>
+              <div class="face f6"><div class="pip"></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="pip"></div></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-[#e5ad4d]">Uge <span id="resWk">1</span></span>
+              <span id="liveClockBadge" class="bg-[#c88a2b] text-[#10202b] text-xs font-extrabold px-2.5 py-0.5 rounded">Kl. 10:00</span>
+            </div>
+            <h3 id="resTitle" class="text-2xl font-extrabold text-white mt-0.5">Solskin</h3>
+            <p class="text-xs text-slate-300 mt-0.5">Kunder på gaden: <b id="resCust" class="text-[#e5ad4d]">40</b> • Maks. basispris: <b id="resMaxP" class="text-[#e5ad4d]">65 kr.</b></p>
+          </div>
+        </div>
+        <button type="button" id="btnNextWk" onclick="advanceWeek()" class="px-7 py-3 bg-[#c88a2b] hover:bg-[#b87b20] text-[#10202b] font-extrabold rounded-xl text-sm cursor-pointer transition">Næste uge →</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-[#fffdf9] border border-[#c7beae] rounded-xl p-4 text-xs space-y-1">
+          <div class="font-extrabold uppercase tracking-wider text-[#1d3547]">🃏 Ugens skæbnekort</div>
+          <div id="resFateText" class="text-slate-800 leading-relaxed"></div>
+        </div>
+        <div class="bg-[#fffdf9] border border-[#c7beae] rounded-xl p-4 text-xs space-y-1">
+          <div class="font-extrabold uppercase tracking-wider text-[#b5472a]">🕵️ Kneb, kontrol &amp; råb</div>
+          <div id="resDramaList" class="text-slate-800 space-y-1 leading-relaxed"></div>
+        </div>
+      </div>
+
+      <div id="resCards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- CHART -->
+    <div class="harbor-panel p-5">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-3">Kasseudvikling (kr.)</div>
+      <div class="h-56 w-full"><canvas id="chartCanvas"></canvas></div>
+    </div>
+  </section>
+
+  <!-- END SCREEN -->
+  <section id="scrEnd" class="hidden harbor-panel p-8 md:p-10 space-y-6 text-center">
+    <h2 class="text-3xl font-extrabold text-[#10202b]">Slutstilling på Handelsgaden</h2>
+    <div id="podium" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-left"></div>
+    <button type="button" onclick="location.reload()" class="px-7 py-3.5 bg-[#1d3547] hover:bg-[#152735] text-white font-extrabold rounded-xl text-sm cursor-pointer transition">Ny runde</button>
+  </section>
+
+</main>
+
 <script>
 let gameMode = 'solo';
 let aiCount = 3;
@@ -893,3 +1414,5 @@ function showEnd() {
   `).join('');
 }
 </script>
+</body>
+</html>
